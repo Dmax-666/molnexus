@@ -1,104 +1,82 @@
-import requests
-import config
-import re
-import ssh_tool
-import time
-
-def get_llm_response(prompt, model_name):
-    api_key = config.LLM_API_KEYS[model_name]
-    url = "https://api.deepseek.com/v1/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json"
-    }
-    data = {
-        "model": model_name,
-        "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 4000
-    }
-    response = requests.post(url, json=data).json()
-    return response['choices'][0]['message']['content']
-
-def generate_simulation_codes(prompt, model_name, errors=None):
-    gen_example = open("examples/GenMST_example.py").read()
-    dsa_example = open("examples/DSA_DPD_example.py").read()
-
-    content = f"""
-用户需求：
-{prompt}
-
-以下是示例代码：
-
-<<<GenMST_example>>>
-{gen_example}
-<<<END>>>
-
-<<<DSA_DPD_example>>>
-{dsa_example}
-<<<END>>>
-
-请严格按照以下格式生成代码：
-
-<<<GenMST.py>>>
-# 代码内容
-<<<END>>>
-
-<<<DSA_DPD.py>>>
-# 代码内容
-<<<END>>>
+# -*- coding: utf-8 -*-
 """
-    if errors:
-        prompt += f"\n注意，之前执行出现以下错误：{errors}，请修正。"
+基于 Tkinter 的自动化模拟用户界面
+------------------------------------------------
+该界面提供：
+  - 模拟任务描述输入框
+  - 模型下拉选择（可扩展更多模型）
+  - “运行模拟”按钮启动自动化流程
+  - “清除”按钮清空输入及日志区域
+  - 日志文本框实时显示流程状态（避免重复输出相同消息）
+"""
 
-    return get_llm_response(prompt, model_name)
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+import auto_simulation  # 引入自动化模块
 
-def parse_llm_response(response_text):
-    gen_code = re.search(r"<<<GenMST.py>>>(.*?)<<<END>>>", response_text, re.DOTALL).group(1).strip()
-    dsa_code = re.search(r"<<<DSA_DPD.py>>>(.*?)<<<END>>>", response_text, re.DOTALL).group(1).strip()
-    return gen_code, dsa_code
+class SimulationApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("嵌段共聚物自组装模拟自动化")
+        self.root.geometry("800x600")
 
-def main_simulation(user_prompt, model_name):
-    ssh_client = ssh_tool.create_ssh_client(config.REMOTE_HOST, config.REMOTE_USER, config.REMOTE_PWD)
+        # 模型选择及任务描述输入
+        frame_top = ttk.Frame(root, padding="10")
+        frame_top.pack(fill=tk.BOTH, expand=False)
 
-    previous_errors = None
-    max_attempts = 5
-    attempt = 0
+        lbl_instruction = ttk.Label(frame_top, text="请输入模拟任务描述（可包括模拟条件、要求等）：")
+        lbl_instruction.pack(anchor=tk.W, pady=(0,5))
 
-    while attempt < max_attempts:
-        llm_response = generate_simulation_codes(user_prompt, model_name, previous_errors)
-        gen_code, dsa_code = parse_llm_response(llm_response)
+        self.text_task = tk.Text(frame_top, height=8, wrap=tk.WORD)
+        self.text_task.pack(fill=tk.BOTH, pady=(0,10))
 
-        open("GenMST.py", "w").write(gen_code)
-        open("DSA_DPD.py", "w").write(dsa_code)
+        model_frame = ttk.Frame(frame_top)
+        model_frame.pack(fill=tk.X, pady=(0,10))
+        ttk.Label(model_frame, text="选择大模型：").pack(side=tk.LEFT)
+        self.model_var = tk.StringVar()
+        self.model_var.set("deepseek-chat")  # 请确保此模型名称与 auto_simulation 中一致
+        model_options = ["deepseek-chat", "deepseek-default", "model-2", "model-3"]
+        self.model_menu = ttk.OptionMenu(model_frame, self.model_var, self.model_var.get(), *model_options)
+        self.model_menu.pack(side=tk.LEFT, padx=(5,0))
 
-        ssh_tool.upload_file(ssh_client, "GenMST.py", config.REMOTE_DIR + "GenMST.py")
-        stdout, stderr = ssh_tool.execute_remote(ssh_client, f"cd {config.REMOTE_DIR}; python GenMST.py")
+        # 按钮区域
+        btn_frame = ttk.Frame(frame_top)
+        btn_frame.pack(fill=tk.X, pady=(0,10))
+        self.btn_run = ttk.Button(btn_frame, text="运行模拟", command=self.run_simulation)
+        self.btn_run.pack(side=tk.LEFT, padx=(0,5))
+        self.btn_clear = ttk.Button(btn_frame, text="清除", command=self.clear_all)
+        self.btn_clear.pack(side=tk.LEFT)
 
-        if stderr:
-            previous_errors = stderr
-            continue  # 出错重试生成
+        # 日志显示区域
+        lbl_log = ttk.Label(root, text="流程日志：")
+        lbl_log.pack(anchor=tk.W, padx=10)
+        self.log_box = scrolledtext.ScrolledText(root, wrap=tk.WORD, height=20)
+        self.log_box.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0,10))
+    
+    def update_log(self, message):
+        """将日志信息追加到文本框中，并保持最新输出，不重复堆积"""
+        self.log_box.insert(tk.END, message + "\n")
+        self.log_box.see(tk.END)
+    
+    def clear_all(self):
+        """清除任务描述和日志"""
+        self.text_task.delete("1.0", tk.END)
+        self.log_box.delete("1.0", tk.END)
+    
+    def run_simulation(self):
+        task = self.text_task.get("1.0", tk.END).strip()
+        if not task:
+            messagebox.showwarning("输入为空", "请输入模拟任务描述。")
+            return
+        model = self.model_var.get()
+        self.update_log("启动自动化模拟流程...")
+        # 调用 auto_simulation 模块的 start_simulation 函数，并传入日志回调函数
+        auto_simulation.start_simulation(task, model, log_callback=self.update_log)
 
-        # 检测GenMST输出文件决定是否运行DSA_DPD
-        if "success" not in stdout.lower():
-            previous_errors = stdout
-            continue  # 若输出不含"success"则重试
+def main():
+    root = tk.Tk()
+    app = SimulationApp(root)
+    root.mainloop()
 
-        ssh_tool.upload_file(ssh_client, "DSA_DPD.py", config.REMOTE_DIR+"DSA_DPD.py")
-        ssh_tool.nohup_execute_remote(ssh_client, f"cd {config.REMOTE_DIR}; python DSA_DPD.py")
-
-        # 等待远程执行完毕并检查结果
-        for _ in range(10):
-            time.sleep(20)
-            ssh_tool.download_file(ssh_client, config.REMOTE_DIR+"output.log", "logs/output.log")
-            log_content = open("logs/output.log").read()
-            if "simulation complete" in log_content.lower():
-                ssh_client.close()
-                return "模拟执行成功！"
-            elif "error" in log_content.lower():
-                previous_errors = log_content
-                break  # 出现错误，重新请求LLM生成代码
-
-        attempt += 1
-
-    ssh_client.close()
-    return "模拟失败，请检查需求或联系管理员！"
+if __name__ == "__main__":
+    main()

@@ -16,7 +16,7 @@ response = client.chat.completions.create(
     model="deepseek-chat",
     messages=[
         {"role": "system", "content": "You are a helpful assistant"},
-        {"role": "user", "content": "Hello"},
+        {"role": "user", "content": "Hello, could you tell me Newton's second law?"},
     ],
     stream=False
 )

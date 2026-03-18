@@ -43,7 +43,8 @@ REMOTE_TIMEOUT = 600  # 远程执行最大等待时间（秒）
 CONDA_ACTIVATION = "source /home/home_public/miniconda3/etc/profile.d/conda.sh && conda activate pgmd"
 
 # 示例代码存放目录
-SAMPLE_CODE_DIR = "C:\\Users\\user\\Desktop\\challenge cup\\DSA\\sample"   # 包含 GenDSAMST_sample.py 与 DSA_DPD_sample.py
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SAMPLE_CODE_DIR = os.path.join(BASE_DIR, "sample")
 
 # 用于去重日志输出的全局字典
 _last_logged = {}
