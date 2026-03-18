@@ -19,15 +19,18 @@ import time
 import posixpath
 import threading
 import paramiko
+from dotenv import load_dotenv
 from openai import OpenAI
 from flask_socketio import emit  # 引入 Flask-SocketIO
 
+load_dotenv()
+
 # ---------------------- Config ----------------------
-DEEPOSEEK_API_KEY = "sk-39be24d06f464383992ce03793c6336d"
+DEEPSEEK_API_KEY_ENV = "DEEPSEEK_API_KEY"
 REMOTE_HOST = "10.158.145.224"
 REMOTE_PORT = 22
 REMOTE_USER = "lijf"
-REMOTE_PASS = ""
+REMOTE_PASS = os.getenv("REMOTE_PWD", "")
 REMOTE_SIM_DIR = "/home/home_public/lijf/simulation_project"
 REMOTE_LOG_FILE = "simulation.log"
 SUCCESS_KEYWORD = "Simulation Completed Successfully"
@@ -62,7 +65,10 @@ def build_prompt(task, gen_sample, dpd_sample):
 
 def call_llm(prompt, model="deepseek-chat"):
     try:
-        client = OpenAI(api_key=DEEPOSEEK_API_KEY, base_url="https://api.deepseek.com")
+        api_key = os.getenv(DEEPSEEK_API_KEY_ENV)
+        if not api_key:
+            return f"Missing environment variable: {DEEPSEEK_API_KEY_ENV}"
+        client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
         response = client.chat.completions.create(
             model=model,
             messages=[{"role": "user", "content": prompt}],

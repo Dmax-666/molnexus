@@ -1,0 +1,9 @@
+.env
+.env.*
+*.env
+*.key
+*.pem
+__pycache__/
+*.pyc
+venv/
+molnexus_backend/venv/

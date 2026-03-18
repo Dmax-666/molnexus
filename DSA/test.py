@@ -1,6 +1,16 @@
 from openai import OpenAI
 
-client = OpenAI(api_key="sk-39be24d06f464383992ce03793c6336d", base_url="https://api.deepseek.com")
+import os
+from dotenv import load_dotenv
+
+
+load_dotenv()
+
+api_key = os.getenv("DEEPSEEK_API_KEY")
+if not api_key:
+    raise RuntimeError("Missing environment variable: DEEPSEEK_API_KEY")
+
+client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
 
 response = client.chat.completions.create(
     model="deepseek-chat",

@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+  # -*- coding: utf-8 -*-
 """
 自动化嵌段共聚物自组装模拟仿真流程
 ------------------------------------------------
@@ -16,18 +16,21 @@ import time
 import posixpath
 import paramiko
 import threading
+from dotenv import load_dotenv
 from openai import OpenAI
+
+load_dotenv()
 
 # ----------------------
 # 配置参数
 # ----------------------
-DEEPOSEEK_API_KEY = "sk-39be24d06f464383992ce03793c6336d"  # 请填写您的 DeepSeek API_KEY
+DEEPSEEK_API_KEY_ENV = "DEEPSEEK_API_KEY"
 
 # 远程主机信息
 REMOTE_HOST = "10.158.145.224"
 REMOTE_PORT = 22
 REMOTE_USER = "lijf"
-REMOTE_PASS = ""
+REMOTE_PASS = os.getenv("REMOTE_PWD", "")
 REMOTE_SIM_DIR = "/home/home_public/lijf/simulation_project"  # 远程存放模拟代码的目录
 
 MAX_CORRECTION_LOOP = 5   # 限制反馈修改代码的最大次数
@@ -78,7 +81,10 @@ def call_deepseek_api(prompt, model="deepseek-chat"):
     返回大模型的输出（字符串）。
     """
     try:
-        client = OpenAI(api_key=DEEPOSEEK_API_KEY, base_url="https://api.deepseek.com")
+        api_key = os.getenv(DEEPSEEK_API_KEY_ENV)
+        if not api_key:
+            return f"Missing environment variable: {DEEPSEEK_API_KEY_ENV}"
+        client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com")
         response = client.chat.completions.create(
             model=model,
             messages=[
