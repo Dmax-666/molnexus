@@ -12,11 +12,13 @@
 
 import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
+from queue import Empty, Queue
 import auto_simulation  # 引入自动化模块
 
 class SimulationApp:
     def __init__(self, root):
         self.root = root
+        self.log_queue = Queue()
         self.root.title("嵌段共聚物自组装模拟自动化")
         self.root.geometry("800x600")
 
@@ -52,11 +54,26 @@ class SimulationApp:
         lbl_log.pack(anchor=tk.W, padx=10)
         self.log_box = scrolledtext.ScrolledText(root, wrap=tk.WORD, height=20)
         self.log_box.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0,10))
+        self.root.after(100, self.process_log_queue)
     
     def update_log(self, message):
         """将日志信息追加到文本框中，并保持最新输出，不重复堆积"""
+        self.log_queue.put(message)
+
+    def _append_log(self, message):
+        """在主线程中安全地更新日志控件"""
         self.log_box.insert(tk.END, message + "\n")
         self.log_box.see(tk.END)
+
+    def process_log_queue(self):
+        """由主线程定时消费日志队列并刷新界面"""
+        try:
+            while True:
+                message = self.log_queue.get_nowait()
+                self._append_log(message)
+        except Empty:
+            pass
+        self.root.after(100, self.process_log_queue)
     
     def clear_all(self):
         """清除任务描述和日志"""
